@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  # MySQL数据库
+  db:
+    image: mysql:8.0
+    container_name: facility-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: facility_management
+      MYSQL_USER: facility_user
+      MYSQL_PASSWORD: facility_pass
+    ports:
+      - "33065:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - facility-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 后端API服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: facility-backend
+    restart: always
+    ports:
+      - "8126:8126"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=mysql+pymysql://facility_user:facility_pass@db:3306/facility_management
+    networks:
+      - facility-network
+
+  # 前端服务
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: facility-frontend
+    restart: always
+    ports:
+      - "31265:80"
+    depends_on:
+      - backend
+    networks:
+      - facility-network
+
+networks:
+  facility-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
